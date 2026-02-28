@@ -24,6 +24,7 @@ members = [
     "consensus/enclave/impl",
     "consensus/enclave/measurement",
     "consensus/enclave/mock",
+    "consensus/enclave/fuzz",
     "consensus/mint-client",
     "consensus/scp",
     "consensus/scp/play",
