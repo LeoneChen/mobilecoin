@@ -224,6 +224,26 @@ impl CargoBuilder {
             ENV_RUSTFLAGS,
             " ",
         );
+        // CARGO_ENCODED_RUSTFLAGS (introduced in Cargo 1.73) takes precedence over
+        // RUSTFLAGS. Merge inherited flags with ours so the inner cargo build
+        // uses them all.
+        if self.clean_env || !self.rustflags.is_empty() {
+            let mut merged = if self.clean_env {
+                Vec::new()
+            } else {
+                std::env::var("CARGO_ENCODED_RUSTFLAGS")
+                    .unwrap_or_default()
+                    .split('\x1f')
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .collect()
+            };
+            merged.extend(self.rustflags.iter().cloned());
+            command.env_remove("CARGO_ENCODED_RUSTFLAGS");
+            if !merged.is_empty() {
+                command.env("CARGO_ENCODED_RUSTFLAGS", merged.join("\x1f"));
+            }
+        }
         onezero_env(
             &mut command,
             self.clean_env,

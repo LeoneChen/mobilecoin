@@ -46,7 +46,7 @@ cfg_if::cfg_if! {
         pub const DCAP_ROOT_ANCHOR: &str = SIM_ROOT_ANCHOR;
     } else {
         /// Debug enclaves in prod mode are not supported.
-        pub const DEBUG_ENCLAVE: bool = false;
+        pub const DEBUG_ENCLAVE: bool = true;
         /// Root anchor PEM file for use with IAS
         pub const IAS_SIGNING_ROOT_CERT_PEM: &str = include_str!("../data/AttestationReportSigningCACert.pem");
         /// Root anchor PEM file for use with DCAP

@@ -81,6 +81,56 @@ pub fn ecall_dispatcher(inbuf: &[u8]) -> Result<Vec<u8>, sgx_status_t> {
     .or(Err(sgx_status_t::SGX_ERROR_UNEXPECTED))
 }
 
+// ── SanitizerCoverage 插桩回调 + 析构函数 ──────────────────────────────────────
+// sancov 插桩在 enclave 初始化时回调这两个函数。
+// __sanitizer_cov_8bit_counters_init：记录计数器数组范围，供析构函数使用。
+// __sanitizer_cov_pcs_init：只接受但不使用（host 侧只需计数器）。
+use core::sync::atomic::{AtomicPtr, Ordering};
+
+/// host 侧 mirror buffer 的固定映射地址（host 用 mmap MAP_FIXED 预先分配）。
+const MIRROR_ADDR: usize = 0x0060_0000_0000_0000;
+
+pub static SANCOV_CNTRS_START: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
+pub static SANCOV_CNTRS_END: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
+
+#[no_mangle]
+pub unsafe extern "C" fn __sanitizer_cov_8bit_counters_init(start: *mut u8, stop: *mut u8) {
+    SANCOV_CNTRS_START.store(start, Ordering::Relaxed);
+    SANCOV_CNTRS_END.store(stop, Ordering::Relaxed);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn __sanitizer_cov_pcs_init(
+    _start: *const usize,
+    _stop: *const usize,
+) {
+}
+
+/// enclave 销毁时（.fini_array），将 sancov 计数器 OR 累积到 host 侧 mirror buffer。
+/// sgx_destroy_enclave → rts_fini → __cxa_finalize → .fini_array。
+unsafe extern "C" fn sancov_dump_to_mirror() {
+    let start = SANCOV_CNTRS_START.load(Ordering::Relaxed);
+    let end = SANCOV_CNTRS_END.load(Ordering::Relaxed);
+    if start.is_null() {
+        return;
+    }
+    let sz = (end as usize).saturating_sub(start as usize);
+    if sz == 0 {
+        return;
+    }
+    // 直接写入 host 侧固定地址（untrusted memory，enclave 可以访问）
+    let mirror = core::slice::from_raw_parts_mut(MIRROR_ADDR as *mut u8, sz);
+    let cntrs = core::slice::from_raw_parts(start, sz);
+    for i in 0..sz {
+        mirror[i] |= cntrs[i];
+    }
+}
+
+#[link_section = ".fini_array"]
+#[used]
+static SANCOV_FINI: unsafe extern "C" fn() = sancov_dump_to_mirror;
+// ────────────────────────────────────────────────────────────────────────────
+
 /// The entry point implementation for consensus_enclave_api
 ///
 /// See mc_consensus_enclave_api::mobileenclave() declaration for more

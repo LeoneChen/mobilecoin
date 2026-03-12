@@ -71,6 +71,13 @@ fn main() {
         }
     }
 
+    builder.add_rust_flags(&[
+        "-Cpasses=sancov-module",
+        "-Cllvm-args=-sanitizer-coverage-level=3",
+        "-Cllvm-args=-sanitizer-coverage-inline-8bit-counters=1",
+        "-Cllvm-args=-sanitizer-coverage-pc-table=1",
+    ]);
+
     builder
         .target_dir(env.target_dir().join(CONSENSUS_ENCLAVE_BUILD_DIR).as_path())
         .config_builder

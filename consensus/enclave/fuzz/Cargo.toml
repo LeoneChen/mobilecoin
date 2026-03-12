@@ -1,0 +1,28 @@
+[package]
+name = "mc-consensus-enclave-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+libfuzzer-sys = { version = "0.4", optional = true }
+libc = "0.2"
+
+mc-consensus-enclave = { workspace = true }
+mc-consensus-enclave-api = { workspace = true }
+mc-common = { workspace = true }
+mc-sgx-types = { workspace = true }
+mc-sgx-urts = { workspace = true }
+mc-transaction-core = { workspace = true }
+mc-util-serial = { workspace = true }
+
+[features]
+default = ["libfuzzer"]
+libfuzzer = ["dep:libfuzzer-sys"]
+
+[[bin]]
+name = "fuzz_ecall"
+path = "fuzz_targets/fuzz_ecall.rs"
+doc = false
+required-features = ["libfuzzer"]
+

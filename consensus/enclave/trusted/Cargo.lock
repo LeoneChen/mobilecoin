@@ -1241,6 +1241,7 @@ name = "mc-consensus-enclave-trusted"
 version = "7.1.0"
 dependencies = [
  "cargo-emit",
+ "getrandom",
  "lazy_static",
  "mbedtls",
  "mbedtls-sys-auto",
